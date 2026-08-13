@@ -155,6 +155,48 @@ expiry, which is what a real app usually looks like — pass `tokenRefreshBuffer
 
 ---
 
+## Checkpoint 4 — Reuse detection
+
+**What changed.** A **Simulate stolen token** button on the dashboard, backed by
+[`/api/simulate-theft`](src/app/api/simulate-theft/route.ts). One request walks
+the whole story and returns it as a timeline;
+[`TheftPanel`](src/app/dashboard/theft-panel.tsx) reveals the steps one per
+second and mirrors each into the event log.
+
+What the route actually does:
+
+1. **Capture** `session.tokenSet.refreshToken` — the moment of theft.
+2. **Rotate normally** via `getAccessToken({ refresh: true })`. This is an
+   ordinary refresh, and it's what spends the captured token.
+3. **Replay** the captured token straight at `POST /oauth/token`. Auth0 refuses
+   it, and the raw response is rendered as JSON.
+4. **Show the access token still works.** Revocation kills refresh tokens, not
+   access tokens.
+5. **Show the session can't refresh any more.** The family is gone.
+
+**This checkpoint does not work unless Reuse Interval is 0.** With a non-zero
+interval Auth0 treats the replay as a benign retry and hands back a token, and
+step 3 reads *Replay accepted (!)*. The route says so on screen rather than
+pretending — but check the setting before you roll.
+
+**On camera.** Start with the pill reading **Session was valid**. Hit the button
+and narrate the steps as they land. Two beats are worth slowing down for:
+
+- **Step 3 → 5.** The victim did nothing wrong. Their session dies because
+  *someone else* replayed a token. That's the deliberate trade: Auth0 can't tell
+  the thief's copy from yours, so it kills the family and makes both of you log
+  in again.
+- **Step 4.** The access token issued seconds ago keeps working until it expires.
+  Revocation doesn't reach back and invalidate it. That leftover window is the
+  entire argument for short access-token TTLs, and it's why checkpoint 2 set the
+  API to 60 seconds.
+
+Then leave the dashboard running. Once the access token expires, the poll starts
+failing and red `[error]` lines pile into the log on their own — the session
+visibly rotting in real time. Log out and back in to reset.
+
+---
+
 ## Not production patterns
 
 Things this app does deliberately that you should not copy:

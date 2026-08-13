@@ -6,6 +6,7 @@ const TONE: Record<FeedEventKind, { dot: string; text: string; tag: string }> = 
   session: { dot: "bg-sky-400", text: "text-sky-300", tag: "session" },
   refresh: { dot: "bg-emerald-400", text: "text-emerald-300", tag: "refresh" },
   rotation: { dot: "bg-violet-400", text: "text-violet-300", tag: "rotate" },
+  attack: { dot: "bg-orange-400", text: "text-orange-300", tag: "attack" },
   error: { dot: "bg-red-500", text: "text-red-300", tag: " error" },
 };
 

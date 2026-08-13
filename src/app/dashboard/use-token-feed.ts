@@ -13,7 +13,7 @@ export type TokenSnapshot = {
   skew: number;
 };
 
-export type FeedEventKind = "session" | "refresh" | "rotation" | "error";
+export type FeedEventKind = "session" | "refresh" | "rotation" | "attack" | "error";
 
 export type FeedEvent = {
   id: number;
@@ -114,5 +114,5 @@ export function useTokenFeed() {
     };
   }, [poll]);
 
-  return { snapshot, events, error, refetch: poll };
+  return { snapshot, events, error, refetch: poll, log };
 }
