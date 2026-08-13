@@ -90,6 +90,33 @@ terminal.
 
 ---
 
+## Checkpoint 2 — Token TTL countdown
+
+**What changed.** [`/api/token`](src/app/api/token/route.ts) returns the current
+access token to the browser. [`TokenCountdown`](src/app/dashboard/token-countdown.tsx)
+decodes it with [`src/lib/jwt.ts`](src/lib/jwt.ts) — display-only, no signature
+check — and ticks once a second off the `exp` claim. Green above 30s, amber down
+to 15s, red for the last 15, plus a progress bar draining across the token's full
+lifetime.
+
+The countdown corrects for clock skew: the route returns its own `fetchedAt`
+timestamp and the client offsets against it, so a laptop clock that's a few
+seconds out doesn't show a wrong number on camera.
+
+**On camera.** This is the checkpoint that needs the 60–90s API TTL from
+[Setup](#auth0-tenant-configuration) — confirm it's set before recording. Load
+`/dashboard` and let it run all the way down. It goes amber, then red, then sits
+at `0:00` **expired**. That dead zero is the setup for checkpoint 3: nothing is
+refreshing it yet.
+
+`fetch again` re-arms the countdown without a page reload, so you can do a second
+take without logging out.
+
+If `claims` reads *opaque token*, `AUTH0_AUDIENCE` isn't set — Auth0 only issues a
+decodable JWT when you ask for a custom API audience.
+
+---
+
 ## Not production patterns
 
 Things this app does deliberately that you should not copy:
