@@ -1,36 +1,104 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Refresh Token Inspector
 
-## Getting Started
+A demo app that makes the Auth0 token lifecycle visible: access tokens expiring
+on a live countdown, silent refreshes logging themselves as they happen, refresh
+token rotation and reuse detection killing a session in front of you, and the
+redirect loop that happens when you handle a silent-auth failure badly.
 
-First, run the development server:
+Built for screen recording. Visual clarity beats production-readiness everywhere
+the two conflict — see [Not production patterns](#not-production-patterns).
+
+Next.js 16 (App Router) · TypeScript · `@auth0/nextjs-auth0` v4 · Tailwind v4 · no database.
+
+---
+
+## Checkpoints
+
+The repo is a sequence of commits, each a clean working state you can check out
+on its own while recording.
+
+| Tag | What it adds |
+| --- | --- |
+| `checkpoint-1-bare-scaffold` | Auth0 wired up, protected `/dashboard` |
+| `checkpoint-2-token-countdown` | Live access-token TTL countdown |
+| `checkpoint-3-event-log` | Terminal-style log of silent refreshes |
+| `checkpoint-4-reuse-detection` | Replay a rotated refresh token, watch the family die |
+| `checkpoint-5-redirect-loop` | `/legacy` (loops) vs `/fixed` (doesn't) |
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+git checkout checkpoint-2-token-countdown
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Each checkpoint has its own section below with what changed and what to show on
+camera.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+---
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Setup
 
-## Learn More
+```bash
+npm install
+cp .env.example .env.local   # then fill it in
+npm run dev
+```
 
-To learn more about Next.js, take a look at the following resources:
+### Auth0 tenant configuration
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+**1. Application** — create a *Regular Web Application*.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+- Allowed Callback URLs: `http://localhost:3000/auth/callback`
+- Allowed Logout URLs: `http://localhost:3000`
+- **Refresh Token Rotation: ON** (Application → Settings → Refresh Token Rotation)
+- **Reuse Interval: 0 seconds** — this is what makes checkpoint 4 work. A
+  non-zero interval gives replayed tokens a grace window, and the demo shows
+  nothing.
+- Refresh Token Expiration: Absolute Lifetime is fine at the default.
 
-## Deploy on Vercel
+**2. API** — create an API with identifier `https://refresh-token-inspector.demo`
+(or anything else, as long as it matches `AUTH0_AUDIENCE`).
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+- **Token Expiration: 60–90 seconds.** This is the one setting that makes the
+  whole demo watchable. The default is 86400 seconds, and nobody is filming a
+  24-hour countdown.
+- Allow Offline Access: **ON**. Without it Auth0 ignores the `offline_access`
+  scope and you get no refresh token.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+### Environment
+
+See [`.env.example`](.env.example). `AUTH0_SECRET` is any 32-byte hex string
+(`openssl rand -hex 32`).
+
+---
+
+## Checkpoint 1 — Bare scaffold
+
+**What changed.** Auth0 SDK v4 configured in [`src/lib/auth0.ts`](src/lib/auth0.ts)
+and mounted in [`src/proxy.ts`](src/proxy.ts), which gives you `/auth/login`,
+`/auth/logout`, `/auth/callback` and `/auth/profile` for free. `/dashboard` is a
+server component that checks `auth0.getSession()` and redirects if there isn't
+one. Dark layout, no polish.
+
+**On camera.** Hit `/dashboard` logged out, get bounced to Auth0, come back
+authenticated. Point at `refresh token: present` on the dashboard — that line is
+the whole rest of the video. It's there because of two things: `offline_access`
+in the scope, and Allow Offline Access on the API.
+
+**Note on `proxy.ts`.** Next.js 16 renamed the `middleware.ts` convention to
+`proxy.ts`. The Auth0 docs still show `middleware.ts` and it still works, but it
+logs a deprecation warning on every boot. Same file, same export shape, quieter
+terminal.
+
+---
+
+## Not production patterns
+
+Things this app does deliberately that you should not copy:
+
+- Sends access tokens to the browser so the client can decode and display them.
+- Replays a spent refresh token on purpose, knowing it will get the session
+  revoked (checkpoint 4).
+- Rewrites its own session to counterfeit a revoked state (checkpoint 5).
+- Retries a call that cannot succeed, forever (`/legacy`, checkpoint 5 — that
+  one is the exhibit, not the advice).
+
+They're the point of the demo. They are not a template.
