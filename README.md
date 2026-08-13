@@ -197,6 +197,47 @@ visibly rotting in real time. Log out and back in to reset.
 
 ---
 
+## Checkpoint 5 — Redirect loop, broken vs fixed
+
+**What changed.** Two routes that make the same silent-auth call and handle
+failure differently, plus a **Kill my session** button to put the session in the
+state that separates them.
+
+[`/api/kill-session`](src/app/api/kill-session/route.ts) rewrites the session's
+token set with an already-expired access token and a refresh token Auth0 will
+refuse — but leaves the cookie alone. The app still believes you're logged in; it
+just can't get a token any more. That gap is where the loop lives, and it's the
+real post-revocation state, reproducible without re-running checkpoint 4.
+
+[`/legacy`](src/app/legacy/page.tsx) retries by navigating to itself on every
+failure. [`/fixed`](src/app/fixed/page.tsx) treats the failure as an answer and
+renders a login prompt. Diff the two files — it's about ten lines.
+
+**On camera.** Kill the session from the dashboard, then:
+
+- **`/legacy`** — the attempt counter climbs, the URL bar cycles
+  `?attempt=1, 2, 3…`, the page flashes. Nothing in that code ever asks whether
+  retrying could help. Leave it running a few seconds; the counter does the
+  narration for you. Click **Escape to dashboard** to get out.
+- **`/fixed`** — same failure, one screen, a **Log in** button, and Auth0's
+  actual error printed underneath.
+
+The line worth landing: the bug isn't the failed refresh, it's retrying a call
+whose inputs cannot change between attempts. A revoked refresh token is never
+going to start working, so the retry is dead code that happens to run forever.
+
+In the wild this usually wears a better disguise — the failure handler redirects
+to `/auth/login`, the round-trip restores a session that still can't mint a token,
+and the app bounces the user right back out. Same loop, more hops, and a URL bar
+that's much harder to read on camera; `/legacy` navigates to itself so the cycle
+is legible.
+
+`/legacy` throttles each iteration to 900ms. A real loop spins as fast as the
+browser can navigate — the delay makes it watchable and keeps the escape link
+clickable.
+
+---
+
 ## Not production patterns
 
 Things this app does deliberately that you should not copy:

@@ -1,6 +1,7 @@
 "use client";
 
 import { EventLog } from "./event-log";
+import { LoopLab } from "./loop-lab";
 import { TheftPanel } from "./theft-panel";
 import { TokenCountdown } from "./token-countdown";
 import { useTokenFeed } from "./use-token-feed";
@@ -17,6 +18,7 @@ export function Inspector() {
     <>
       <TokenCountdown snapshot={snapshot} error={error} onRefetch={() => void refetch()} />
       <TheftPanel onEvent={log} />
+      <LoopLab onEvent={log} />
       <EventLog events={events} />
     </>
   );
