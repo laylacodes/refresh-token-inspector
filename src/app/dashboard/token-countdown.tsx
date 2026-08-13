@@ -1,16 +1,10 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 
-import { decodeAccessToken, fingerprint, type AccessTokenClaims } from "@/lib/jwt";
+import { fingerprint } from "@/lib/jwt";
 
-type TokenSnapshot = {
-  token: string;
-  expiresAt: number;
-  claims: AccessTokenClaims | null;
-  /** localClock - serverClock, in seconds. Keeps the countdown honest. */
-  skew: number;
-};
+import type { TokenSnapshot } from "./use-token-feed";
 
 /** Green above 30s, amber down to 15s, red for the last 15. */
 function urgency(secondsLeft: number) {
@@ -27,35 +21,14 @@ function clock(seconds: number) {
   return `${mm}:${String(ss).padStart(2, "0")}`;
 }
 
-export function TokenCountdown() {
-  const [snapshot, setSnapshot] = useState<TokenSnapshot | null>(null);
-  const [error, setError] = useState<string | null>(null);
+type Props = {
+  snapshot: TokenSnapshot | null;
+  error: string | null;
+  onRefetch: () => void;
+};
+
+export function TokenCountdown({ snapshot, error, onRefetch }: Props) {
   const [now, setNow] = useState(() => Math.floor(Date.now() / 1000));
-
-  const fetchToken = useCallback(async () => {
-    const response = await fetch("/api/token", { cache: "no-store" });
-    const body = await response.json();
-
-    if (!response.ok) {
-      setError(body.message ?? body.error ?? "Failed to fetch token");
-      return;
-    }
-
-    setError(null);
-    setSnapshot({
-      token: body.token,
-      expiresAt: body.expiresAt,
-      claims: decodeAccessToken(body.token),
-      skew: Math.floor(Date.now() / 1000) - body.fetchedAt,
-    });
-  }, []);
-
-  useEffect(() => {
-    // Scheduled rather than called inline so the resulting setState happens in
-    // a timer callback, which is what the effect rules actually want.
-    const id = setTimeout(() => void fetchToken(), 0);
-    return () => clearTimeout(id);
-  }, [fetchToken]);
 
   // One tick per second drives the whole display.
   useEffect(() => {
@@ -93,7 +66,7 @@ export function TokenCountdown() {
       <div className="flex items-baseline justify-between">
         <h2 className="text-sm font-medium text-muted">Access token</h2>
         <button
-          onClick={() => void fetchToken()}
+          onClick={onRefetch}
           className="text-xs text-muted underline-offset-2 hover:text-foreground hover:underline"
         >
           fetch again
@@ -118,6 +91,7 @@ export function TokenCountdown() {
 
       <dl className="mt-4 space-y-1 font-mono text-xs">
         <Row label="token" value={fingerprint(snapshot.token)} />
+        <Row label="refresh" value={snapshot.refreshLabel ? `rt:${snapshot.refreshLabel}` : "none"} />
         <Row label="lifetime" value={`${lifetime}s`} />
         {snapshot.claims ? (
           <>

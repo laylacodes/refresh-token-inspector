@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 
 import { auth0 } from "@/lib/auth0";
 
-import { TokenCountdown } from "./token-countdown";
+import { Inspector } from "./inspector";
 
 export default async function DashboardPage() {
   const session = await auth0.getSession();
@@ -29,7 +29,7 @@ export default async function DashboardPage() {
           </a>
         </header>
 
-        <TokenCountdown />
+        <Inspector />
 
         <section className="rounded border border-line bg-panel p-4">
           <h2 className="text-sm font-medium text-muted">Session</h2>

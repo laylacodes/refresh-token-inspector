@@ -117,6 +117,44 @@ decodable JWT when you ask for a custom API audience.
 
 ---
 
+## Checkpoint 3 — Live refresh event log
+
+**What changed.** The polling loop moved into
+[`useTokenFeed`](src/app/dashboard/use-token-feed.ts), which hits `/api/token`
+every two seconds and diffs consecutive responses into events. The countdown is
+now presentational; [`Inspector`](src/app/dashboard/inspector.tsx) owns the state
+so the clock and the log read from the same response.
+
+`/api/token` also started returning `refreshLabel` — eight hex characters of
+`sha256(refresh_token)`. The refresh token never reaches the browser, but the
+browser can still watch the label change, which is how rotation shows up in the
+log.
+
+Three event kinds:
+
+| | |
+| --- | --- |
+| `[session]` | first token of the page load |
+| `[refresh]` | the access token string changed |
+| `[rotate]` | the refresh token changed — rotation is on |
+
+**On camera.** Load `/dashboard` and leave it alone. The countdown drains to red,
+hits zero, and within about two seconds a `[refresh]` and a `[rotate]` line appear
+together and the clock jumps back to full. That pairing is the point: **every
+silent refresh burns the refresh token and issues a new one.** Checkpoint 4 is
+about what happens to the one that just got burned.
+
+Worth saying out loud while it happens: polling doesn't *cause* the refresh. The
+SDK refreshes when the cached token is past expiry and someone asks for it. The
+poll just guarantees someone is always asking, so the log sees it within a couple
+of seconds instead of whenever the user next clicks something.
+
+If you'd rather the countdown never reach zero — the SDK refreshing *ahead* of
+expiry, which is what a real app usually looks like — pass `tokenRefreshBuffer:
+10` to the `Auth0Client` in [`src/lib/auth0.ts`](src/lib/auth0.ts).
+
+---
+
 ## Not production patterns
 
 Things this app does deliberately that you should not copy:
