@@ -26,9 +26,10 @@ const HEADLINE: Record<Status, { text: string; className: string }> = {
 
 type Props = {
   onEvent: (kind: FeedEventKind, message: string, detail?: string) => void;
+  onFamilyRevoked?: () => void;
 };
 
-export function TheftPanel({ onEvent }: Props) {
+export function TheftPanel({ onEvent, onFamilyRevoked }: Props) {
   const [status, setStatus] = useState<Status>("idle");
   const [steps, setSteps] = useState<TheftStep[]>([]);
   const [visible, setVisible] = useState(0);
@@ -62,6 +63,7 @@ export function TheftPanel({ onEvent }: Props) {
     }
 
     setStatus("done");
+    onFamilyRevoked?.();
   }
 
   const headline = HEADLINE[status];

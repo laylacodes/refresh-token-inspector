@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { decodeAccessToken, type AccessTokenClaims } from "@/lib/jwt";
+import { decodeAccessToken, fingerprint, type AccessTokenClaims } from "@/lib/jwt";
 
 export type TokenSnapshot = {
   token: string;
@@ -14,6 +14,17 @@ export type TokenSnapshot = {
 };
 
 export type FeedEventKind = "session" | "refresh" | "rotation" | "attack" | "error";
+
+/**
+ * One access-token/refresh-token pair. A new generation is born on every
+ * silent refresh; the pair it replaces is spent and can never be used again.
+ */
+export type TokenGeneration = {
+  id: number;
+  tokenPrint: string;
+  refreshLabel: string | null;
+  bornAt: Date;
+};
 
 export type FeedEvent = {
   id: number;
@@ -38,9 +49,16 @@ export function useTokenFeed() {
   const [snapshot, setSnapshot] = useState<TokenSnapshot | null>(null);
   const [events, setEvents] = useState<FeedEvent[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [generations, setGenerations] = useState<TokenGeneration[]>([]);
+  const [revoked, setRevoked] = useState(false);
 
   const previous = useRef<{ token: string; refreshLabel: string | null } | null>(null);
   const nextId = useRef(0);
+  const nextGenerationId = useRef(1);
+
+  /** For the theft panel: the family is dead the moment Auth0 says so, not
+   *  whenever the next poll happens to fail. */
+  const revokeFamily = useCallback(() => setRevoked(true), []);
 
   const log = useCallback((kind: FeedEventKind, message: string, detail?: string) => {
     setEvents((current) => [
@@ -67,6 +85,7 @@ export function useTokenFeed() {
         const message = body.message ?? body.error ?? "Failed to fetch token";
         setError(message);
         log("error", "Token request failed", message);
+        if (previous.current) setRevoked(true);
         return;
       }
     } catch (cause) {
@@ -100,6 +119,26 @@ export function useTokenFeed() {
       }
     }
 
+    if (
+      !previousState ||
+      token !== previousState.token ||
+      refreshLabel !== previousState.refreshLabel
+    ) {
+      setGenerations((current) => [
+        ...current,
+        {
+          id: nextGenerationId.current++,
+          tokenPrint: fingerprint(token),
+          refreshLabel,
+          bornAt: new Date(),
+        },
+      ]);
+      // A freshly minted pair is the only proof the family is alive — a plain
+      // 200 doesn't count, because a revoked session keeps serving its cached
+      // access token until expiry.
+      setRevoked(false);
+    }
+
     previous.current = { token, refreshLabel };
   }, [log]);
 
@@ -114,5 +153,5 @@ export function useTokenFeed() {
     };
   }, [poll]);
 
-  return { snapshot, events, error, refetch: poll, log };
+  return { snapshot, events, error, generations, revoked, revokeFamily, refetch: poll, log };
 }

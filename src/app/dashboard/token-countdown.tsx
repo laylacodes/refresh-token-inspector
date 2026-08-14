@@ -29,6 +29,7 @@ type Props = {
 
 export function TokenCountdown({ snapshot, error, onRefetch }: Props) {
   const [now, setNow] = useState(() => Math.floor(Date.now() / 1000));
+  const [showRaw, setShowRaw] = useState(false);
 
   // One tick per second drives the whole display.
   useEffect(() => {
@@ -65,12 +66,20 @@ export function TokenCountdown({ snapshot, error, onRefetch }: Props) {
     <section className={`rounded border bg-panel p-4 ${tone.ring}`}>
       <div className="flex items-baseline justify-between">
         <h2 className="text-sm font-medium text-muted">Access token</h2>
-        <button
-          onClick={onRefetch}
-          className="text-xs text-muted underline-offset-2 hover:text-foreground hover:underline"
-        >
-          fetch again
-        </button>
+        <div className="flex gap-3">
+          <button
+            onClick={() => setShowRaw((current) => !current)}
+            className="text-xs text-muted underline-offset-2 hover:text-foreground hover:underline"
+          >
+            {showRaw ? "hide raw" : "show raw"}
+          </button>
+          <button
+            onClick={onRefetch}
+            className="text-xs text-muted underline-offset-2 hover:text-foreground hover:underline"
+          >
+            fetch again
+          </button>
+        </div>
       </div>
 
       <div className="mt-3 flex items-baseline gap-3">
@@ -107,7 +116,76 @@ export function TokenCountdown({ snapshot, error, onRefetch }: Props) {
           />
         )}
       </dl>
+
+      {showRaw ? <RawTokens snapshot={snapshot} /> : null}
     </section>
+  );
+}
+
+/**
+ * The transparency contrast, side by side: an access token is a JWT anyone can
+ * decode, a refresh token is an opaque string only Auth0 can read. That
+ * asymmetry is why one lives for seconds and the other for weeks.
+ */
+function RawTokens({ snapshot }: { snapshot: TokenSnapshot }) {
+  const segments = snapshot.token.split(".");
+  const jwt = segments.length === 3 ? segments : null;
+
+  return (
+    <div className="mt-4 space-y-3 border-t border-line pt-4">
+      <div>
+        <p className="text-[11px] uppercase tracking-widest text-muted">
+          access token — a JWT, readable by anyone
+        </p>
+        <div className="mt-1 max-h-40 overflow-y-auto rounded bg-black/40 p-2 font-mono text-[11px] break-all">
+          {jwt ? (
+            <>
+              <span className="text-sky-300">{jwt[0]}</span>
+              <span className="text-muted">.</span>
+              <span className="text-violet-300">{jwt[1]}</span>
+              <span className="text-muted">.</span>
+              <span className="text-emerald-300">{jwt[2]}</span>
+            </>
+          ) : (
+            snapshot.token
+          )}
+        </div>
+        {jwt ? (
+          <p className="mt-1 font-mono text-[10px]">
+            <span className="text-sky-300">header</span>
+            <span className="text-muted"> · </span>
+            <span className="text-violet-300">payload</span>
+            <span className="text-muted"> · </span>
+            <span className="text-emerald-300">signature</span>
+            <span className="text-muted">
+              {" "}
+              — the claims above are just the payload, base64-decoded
+            </span>
+          </p>
+        ) : (
+          <p className="mt-1 font-mono text-[10px] text-muted">
+            opaque — set AUTH0_AUDIENCE to get a decodable JWT
+          </p>
+        )}
+      </div>
+
+      <div>
+        <p className="text-[11px] uppercase tracking-widest text-muted">
+          refresh token — opaque, Auth0-only
+        </p>
+        <div className="mt-1 rounded bg-black/40 p-2 font-mono text-[11px] text-muted">
+          {snapshot.refreshLabel
+            ? `rt:${snapshot.refreshLabel} — SHA-256 fingerprint; the token itself never leaves the server`
+            : "none — is offline_access in the scope, and Allow Offline Access on the API?"}
+        </div>
+      </div>
+
+      <p className="text-xs text-muted">
+        Anyone can decode the access token — that is why it only lives for
+        seconds. Only Auth0 can read the refresh token, and only Auth0 needs to:
+        it is spent at the token endpoint and nowhere else.
+      </p>
+    </div>
   );
 }
 
