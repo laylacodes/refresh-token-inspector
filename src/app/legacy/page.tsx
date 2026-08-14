@@ -39,6 +39,7 @@ function LegacyLoop() {
 
   useEffect(() => {
     let cancelled = false;
+    let retryTimer: number | undefined;
 
     async function silentAuth() {
       const response = await fetch("/api/token", { cache: "no-store" });
@@ -50,14 +51,18 @@ function LegacyLoop() {
       }
 
       // Silent auth failed, so try again. And again. And again.
-      setTimeout(() => {
+      retryTimer = window.setTimeout(() => {
         window.location.replace(`/legacy?attempt=${current + 1}`);
       }, DEMO_THROTTLE_MS);
     }
 
     void silentAuth();
     return () => {
+      // The escape link unmounts this component via a client-side navigation
+      // that leaves the JS context alive — a still-armed timer would yank the
+      // user straight back into the loop.
       cancelled = true;
+      window.clearTimeout(retryTimer);
     };
   }, [current]);
 
