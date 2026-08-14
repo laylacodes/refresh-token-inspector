@@ -61,10 +61,10 @@ export function useTokenFeed() {
   const revokeFamily = useCallback(() => setRevoked(true), []);
 
   const log = useCallback((kind: FeedEventKind, message: string, detail?: string) => {
-    setEvents((current) => [
-      { id: nextId.current++, at: new Date(), kind, message, detail },
-      ...current,
-    ]);
+    // Built outside the updater: React double-invokes updaters in dev to catch
+    // impurity, so a ref mutation inside one runs twice.
+    const event: FeedEvent = { id: nextId.current++, at: new Date(), kind, message, detail };
+    setEvents((current) => [event, ...current]);
   }, []);
 
   const poll = useCallback(async () => {
@@ -124,15 +124,13 @@ export function useTokenFeed() {
       token !== previousState.token ||
       refreshLabel !== previousState.refreshLabel
     ) {
-      setGenerations((current) => [
-        ...current,
-        {
-          id: nextGenerationId.current++,
-          tokenPrint: fingerprint(token),
-          refreshLabel,
-          bornAt: new Date(),
-        },
-      ]);
+      const generation: TokenGeneration = {
+        id: nextGenerationId.current++,
+        tokenPrint: fingerprint(token),
+        refreshLabel,
+        bornAt: new Date(),
+      };
+      setGenerations((current) => [...current, generation]);
       // A freshly minted pair is the only proof the family is alive — a plain
       // 200 doesn't count, because a revoked session keeps serving its cached
       // access token until expiry.
