@@ -131,7 +131,14 @@ export async function POST() {
     detail: replayRefused
       ? `Auth0 rejected the spent token with HTTP ${replay.status}. Reuse detection just fired: the entire token family is revoked, including the one this session is holding.`
       : `Auth0 accepted the replayed token with HTTP ${replay.status}. That means reuse detection did not fire — check that Refresh Token Rotation is on and Reuse Interval is 0.`,
-    payload: replay.body,
+    // A refused replay is an error body worth showing verbatim. An accepted one
+    // is a live token set — never render that on a screen people record.
+    payload: replayRefused
+      ? replay.body
+      : {
+          redacted:
+            "Auth0 returned a fresh token set; not rendering live credentials. Set Rotation Overlap Period (Reuse Interval) to 0 and rerun.",
+        },
   });
 
   // 4 — the part people get wrong: the access token is unaffected.
