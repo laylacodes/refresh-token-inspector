@@ -66,7 +66,7 @@ async function redeemRefreshToken(refreshToken: string) {
  *   4. show that the already-issued access token still works until it expires
  *   5. show that this session can no longer refresh — the family is dead
  *
- * Requires Refresh Token Rotation ON with Reuse Interval 0. See README.
+ * Requires Refresh Token Rotation ON with Rotation Overlap Period 0. See README.
  */
 export async function POST() {
   const session = await auth0.getSession();
@@ -130,7 +130,7 @@ export async function POST() {
     tone: replayRefused ? "ok" : "bad",
     detail: replayRefused
       ? `Auth0 rejected the spent token with HTTP ${replay.status}. Reuse detection just fired: the entire token family is revoked, including the one this session is holding.`
-      : `Auth0 accepted the replayed token with HTTP ${replay.status}. That means reuse detection did not fire — check that Refresh Token Rotation is on and Reuse Interval is 0.`,
+      : `Auth0 accepted the replayed token with HTTP ${replay.status}. That means reuse detection did not fire — check that Refresh Token Rotation is on and the Rotation Overlap Period (formerly Reuse Interval) is 0.`,
     // A refused replay is an error body worth showing verbatim. An accepted one
     // is a live token set — never render that on a screen people record.
     payload: replayRefused
@@ -173,7 +173,7 @@ export async function POST() {
       title: "Session can still refresh (!)",
       tone: "bad",
       detail:
-        "The session refreshed successfully, so the family was not revoked. Check the Reuse Interval setting on the application.",
+        "The session refreshed successfully, so the family was not revoked. Check the Rotation Overlap Period setting on the application.",
     });
   } catch (error) {
     steps.push({

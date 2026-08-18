@@ -107,8 +107,9 @@ export function TokenLineage({ generations, revoked }: Props) {
 
       {revoked ? (
         <p className="mt-2 text-xs text-red-200">
-          Reuse detection kills every generation at once. The newest access token
-          keeps working until it expires — but nothing can ever succeed it.
+          This family is dead — the session can never mint another generation.
+          An already-issued access token keeps working until it expires;
+          revocation never reaches access tokens.
         </p>
       ) : null}
     </section>

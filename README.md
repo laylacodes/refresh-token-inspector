@@ -49,9 +49,9 @@ npm run dev
 - Allowed Callback URLs: `http://localhost:3000/auth/callback`
 - Allowed Logout URLs: `http://localhost:3000`
 - **Refresh Token Rotation: ON** (Application → Settings → Refresh Token Rotation)
-- **Reuse Interval: 0 seconds** — this is what makes checkpoint 4 work. A
-  non-zero interval gives replayed tokens a grace window, and the demo shows
-  nothing.
+- **Rotation Overlap Period: 0 seconds** (older dashboards call it Reuse
+  Interval) — this is what makes checkpoint 4 work. A non-zero overlap gives
+  replayed tokens a grace window, and the demo shows nothing.
 - Refresh Token Expiration: Absolute Lifetime is fine at the default.
 
 **2. API** — create an API with identifier `https://refresh-token-inspector.demo`
@@ -174,8 +174,8 @@ What the route actually does:
    access tokens.
 5. **Show the session can't refresh any more.** The family is gone.
 
-**This checkpoint does not work unless Reuse Interval is 0.** With a non-zero
-interval Auth0 treats the replay as a benign retry and hands back a token, and
+**This checkpoint does not work unless the Rotation Overlap Period is 0.** With
+a non-zero overlap Auth0 treats the replay as a benign retry and hands back a token, and
 step 3 reads *Replay accepted (!)*. The route says so on screen rather than
 pretending — but check the setting before you roll.
 
