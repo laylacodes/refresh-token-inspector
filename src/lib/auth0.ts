@@ -14,5 +14,8 @@ export const auth0 = new Auth0Client({
   authorizationParameters: {
     scope: "openid profile email offline_access",
     audience: process.env.AUTH0_AUDIENCE,
+    // The demo is Google-only, so skip Auth0's connection-picker page and go
+    // straight to Google. Remove this line if more login methods are added.
+    connection: "google-oauth2",
   },
 });
